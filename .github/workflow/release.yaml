@@ -1,0 +1,107 @@
+name: Build, Release & Publish WinGet
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version number (e.g. 1.3.0)'
+        required: true
+        default: '1.3.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve version and project folder
+        id: meta
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $ver = "${{ inputs.version }}" -replace '^v', ''
+            $tag = "v$ver"
+          } else {
+            $tag = "${{ github.ref_name }}"
+            $ver = $tag -replace '^v', ''
+          }
+          $csproj = Get-ChildItem -Filter "KhmerDateTimeTray.csproj" -Recurse | Select-Object -First 1
+          if (-not $csproj) { throw "KhmerDateTimeTray.csproj not found in repository." }
+          $url = "https://github.com/${{ github.repository }}/releases/download/$tag/KhmerDateTime-Setup.exe"
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "proj_dir=$($csproj.DirectoryName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "installer_url=$url" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish single-file Windows executable
+        shell: pwsh
+        working-directory: ${{ steps.meta.outputs.proj_dir }}
+        run: |
+          dotnet publish KhmerDateTimeTray.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained false `
+            -p:PublishSingleFile=true `
+            -p:Version=${{ steps.meta.outputs.version }} `
+            -o publish
+
+      - name: Build Inno Setup installer & WinGet manifests
+        shell: pwsh
+        working-directory: ${{ steps.meta.outputs.proj_dir }}
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          $url = "${{ steps.meta.outputs.installer_url }}"
+          $repoUrl = "https://github.com/${{ github.repository }}"
+
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+
+          $iss = Get-Content "installer.iss" -Raw
+          if ($iss -notmatch 'MyAppVersion') {
+            $iss = $iss -replace 'AppVersion=.*', "AppVersion=$ver"
+            Set-Content -Path "installer.iss" -Value $iss -NoNewline -Encoding utf8
+          }
+          & $iscc "/DMyAppVersion=$ver" installer.iss
+
+          $outDir = Join-Path "${{ github.workspace }}" "release-out"
+          New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+
+          $setup = Resolve-Path "dist-installer\KhmerDateTime-Setup.exe"
+          Copy-Item $setup (Join-Path $outDir "KhmerDateTime-Setup.exe") -Force
+
+          $hash = (Get-FileHash -Path $setup -Algorithm SHA256).Hash
+          "$hash  KhmerDateTime-Setup.exe" | Out-File -FilePath (Join-Path $outDir "SHA256SUMS.txt") -Encoding utf8
+
+          if (Test-Path "winget") {
+            Get-ChildItem -Path "winget\*.yaml" | ForEach-Object {
+              $text = Get-Content $_.FullName -Raw
+              $text = $text -replace 'PackageVersion: .*', "PackageVersion: $ver"
+              $text = $text -replace 'https://github.com/YOUR_GITHUB_USER/KhmerDateTimeTray', $repoUrl
+              $text = $text -replace 'InstallerUrl: .*', "InstallerUrl: $url"
+              $text = $text -replace 'InstallerSha256: [0-9A-Fa-f]{64}', "InstallerSha256: $hash"
+              Set-Content -Path $_.FullName -Value $text -NoNewline -Encoding utf8
+            }
+            Compress-Archive -Path "winget\*.yaml" -DestinationPath (Join-Path $outDir "winget-manifests-v$ver.zip") -Force
+          }
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: "Khmer Date & Time v${{ steps.meta.outputs.version }}"
+          generate_release_notes: true
+          files: release-out/*
