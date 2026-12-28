@@ -15,6 +15,6 @@ Dependencies:
 Installers:
   - Architecture: x64
     InstallerUrl: https://github.com/kimloang/KhmerDateTimeTray/releases/download/v1.3.0/KhmerDateTime-Setup.exe
-    InstallerSha256: 0000000000000000000000000000000000000000000000000000000000000000
+    InstallerSha256: 620C22294C3DAE62B6B67C9239A325A127AC3ABDB89E109BEA4F1C1F451FC0F3
 ManifestType: installer
 ManifestVersion: 1.6.0
