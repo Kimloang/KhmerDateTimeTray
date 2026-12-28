@@ -14,5 +14,5 @@ Ultra-lightweight Windows 11/10 system tray utility for the Khmer Lunar Calendar
 dotnet run
 
 # Build WinGet installer & refresh SHA256
-.\build-winget.ps1 -ReleaseUrl "https://github.com/<YOUR_USER>/KhmerDateTimeTray/releases/download/v1.3.0/KhmerDateTime-Setup.exe"
+.\build-winget.ps1 -ReleaseUrl "https://github.com/kimloang/KhmerDateTimeTray/releases/download/v1.3.0/KhmerDateTime-Setup.exe"
 ```

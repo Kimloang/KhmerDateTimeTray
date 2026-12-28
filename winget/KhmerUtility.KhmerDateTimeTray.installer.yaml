@@ -14,7 +14,7 @@ Dependencies:
     - PackageIdentifier: Microsoft.DotNet.DesktopRuntime.8
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/YOUR_GITHUB_USER/KhmerDateTimeTray/releases/download/v1.3.0/KhmerDateTime-Setup.exe
+    InstallerUrl: https://github.com/kimloang/KhmerDateTimeTray/releases/download/v1.3.0/KhmerDateTime-Setup.exe
     InstallerSha256: 0000000000000000000000000000000000000000000000000000000000000000
 ManifestType: installer
 ManifestVersion: 1.6.0
