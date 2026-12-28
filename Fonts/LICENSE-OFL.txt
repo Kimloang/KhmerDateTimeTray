@@ -1,0 +1,2 @@
+Noto Sans Khmer UI is licensed under the SIL Open Font License, Version 1.1 (OFL-1.1).
+Embedded directly into the application binary so Khmer script renders cleanly on any Windows PC without manual font installation.
